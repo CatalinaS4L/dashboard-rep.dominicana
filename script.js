@@ -38,6 +38,100 @@ let sortState = {
   'diagnostic-table': { column: null, isAsc: true }
 };
 
+// ============================================
+// FUNCIONES DE CONTROL MULTI-SELECT
+// ============================================
+function toggleMultiSelect(containerId, evt) {
+  if (evt) evt.stopPropagation();
+  const target = document.getElementById(containerId);
+  if (!target) return;
+
+  const isOpen = target.classList.contains('open');
+  document.querySelectorAll('.multi-select.open').forEach(el => el.classList.remove('open'));
+  if (!isOpen) target.classList.add('open');
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.multi-select')) {
+    document.querySelectorAll('.multi-select.open').forEach(el => el.classList.remove('open'));
+  }
+});
+
+function getMultiSelectValues(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+}
+
+function getMultiSelectLabels(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return [];
+  return Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
+    .map(cb => cb.nextElementSibling?.textContent?.trim() || cb.value);
+}
+
+function updateMultiSelectButtonText(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  const textSpan = container.querySelector('.multi-select-text');
+  const labels = getMultiSelectLabels(containerId);
+
+  if (labels.length === 0) {
+    textSpan.textContent = container.dataset.placeholder || 'Todos';
+  } else if (labels.length === 1) {
+    textSpan.textContent = labels[0];
+  } else {
+    textSpan.textContent = `${labels.length} seleccionados`;
+  }
+}
+
+function populateMultiSelect(containerId, items, onChangeCallback, extraTopItems = []) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const dropdown = container.querySelector('.multi-select-dropdown');
+  const prevSelected = getMultiSelectValues(containerId);
+  dropdown.innerHTML = '';
+
+  const allItems = [
+    ...extraTopItems,
+    ...items.map(val => (typeof val === 'object' ? val : { value: val, label: val }))
+  ];
+
+  allItems.forEach(item => {
+    const label = document.createElement('label');
+    label.className = 'multi-select-option';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = item.value;
+    if (prevSelected.includes(item.value)) {
+      checkbox.checked = true;
+    }
+
+    checkbox.addEventListener('change', () => {
+      updateMultiSelectButtonText(containerId);
+      if (onChangeCallback) onChangeCallback();
+    });
+
+    const span = document.createElement('span');
+    span.textContent = item.label;
+
+    label.appendChild(checkbox);
+    label.appendChild(span);
+    dropdown.appendChild(label);
+  });
+
+  updateMultiSelectButtonText(containerId);
+}
+
+function resetMultiSelect(containerId) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  container.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+  updateMultiSelectButtonText(containerId);
+}
+
 function getRowValue(row, keyName) {
   if (!row) return '';
   const targetKey = keyName.trim().toUpperCase();
@@ -49,21 +143,53 @@ function getRowValue(row, keyName) {
   return actualKey ? row[actualKey].toString().trim() : '';
 }
 
+function matchesUnassignedFilter(row, unassignedVals) {
+  if (!unassignedVals || unassignedVals.length === 0) return true;
+  const trainer = getRowValue(row, 'TRAINER');
+  const supervisor = getRowValue(row, 'SUPERVISOR');
+  const coordinador = getRowValue(row, 'COORDINADOR');
+
+  const noCoord = !coordinador || coordinador === '-' || coordinador.toLowerCase().includes('sin');
+  const noSup = !supervisor || supervisor === '-' || supervisor.toLowerCase().includes('sin');
+  const noTrain = !trainer || trainer === '-' || trainer.toLowerCase().includes('sin');
+
+  return unassignedVals.some(val => {
+    if (val === 'sin_coordinador') return noCoord;
+    if (val === 'sin_supervisor') return noSup;
+    if (val === 'sin_trainer') return noTrain;
+    if (val === 'sin_lider') return noCoord || noSup || noTrain;
+    return false;
+  });
+}
+
+function matchesStatusFilter(row, statusVals) {
+  if (!statusVals || statusVals.length === 0) return true;
+  const statusAgente = getRowValue(row, 'STATUS AGENTE');
+  return statusVals.some(val => {
+    if (val === 'sin_status') {
+      return !statusAgente || statusAgente === '-' || statusAgente.trim() === '';
+    }
+    return statusAgente === val;
+  });
+}
+
 function filterRow(row) {
   const searchVal = document.getElementById('filter-search')?.value.toLowerCase().trim() || '';
-  const trainerVal = document.getElementById('filter-trainer')?.value || '';
-  const supervisorVal = document.getElementById('filter-supervisor')?.value || '';
-  const coordinadorVal = document.getElementById('filter-coordinador')?.value || '';
-  const statusVal = document.getElementById('filter-status')?.value || '';
+  const trainerVals = getMultiSelectValues('ms-trainer');
+  const supervisorVals = getMultiSelectValues('ms-supervisor');
+  const coordinadorVals = getMultiSelectValues('ms-coordinador');
+  const statusVals = getMultiSelectValues('ms-status');
+  const unassignedVals = getMultiSelectValues('ms-unassigned');
 
   const agent = getRowValue(row, 'PROMOTOR').toLowerCase();
   const matchSearch = !searchVal || agent.includes(searchVal);
-  const matchTrainer = !trainerVal || getRowValue(row, 'TRAINER') === trainerVal;
-  const matchSupervisor = !supervisorVal || getRowValue(row, 'SUPERVISOR') === supervisorVal;
-  const matchCoordinador = !coordinadorVal || getRowValue(row, 'COORDINADOR') === coordinadorVal;
-  const matchStatus = !statusVal || getRowValue(row, 'STATUS AGENTE') === statusVal;
+  const matchTrainer = trainerVals.length === 0 || trainerVals.includes(getRowValue(row, 'TRAINER'));
+  const matchSupervisor = supervisorVals.length === 0 || supervisorVals.includes(getRowValue(row, 'SUPERVISOR'));
+  const matchCoordinador = coordinadorVals.length === 0 || coordinadorVals.includes(getRowValue(row, 'COORDINADOR'));
+  const matchStatus = matchesStatusFilter(row, statusVals);
+  const matchUnassigned = matchesUnassignedFilter(row, unassignedVals);
 
-  return matchSearch && matchTrainer && matchSupervisor && matchCoordinador && matchStatus;
+  return matchSearch && matchTrainer && matchSupervisor && matchCoordinador && matchStatus && matchUnassigned;
 }
 
 // Lista de etiquetas clave para delimitar el parser de las sesiones
@@ -92,17 +218,11 @@ function parseSessionField(fullText, exactLabel) {
 }
 
 function populateMonthSelector() {
-  const selectMes = document.getElementById('filter-mes');
-  if (!selectMes) return;
-  Object.keys(MONTH_URLS).forEach(monthKey => {
-    if (!selectMes.querySelector(`option[value="${monthKey}"]`)) {
-      const option = document.createElement('option');
-      option.value = monthKey;
-      const formattedName = monthKey.charAt(0).toUpperCase() + monthKey.slice(1);
-      option.textContent = `${formattedName} 2026`;
-      selectMes.appendChild(option);
-    }
+  const monthItems = Object.keys(MONTH_URLS).map(monthKey => {
+    const formattedName = monthKey.charAt(0).toUpperCase() + monthKey.slice(1);
+    return { value: monthKey, label: `${formattedName} 2026` };
   });
+  populateMultiSelect('ms-mes', monthItems, loadDashboardData);
 }
 
 async function fetchCurrentMonthData() {
@@ -161,16 +281,21 @@ async function preloadAllMonths() {
 }
 
 function loadDashboardData() {
-  const selectedMonth = document.getElementById('filter-mes').value;
+  const selectedMonths = getMultiSelectValues('ms-mes');
   const agentMonthsMap = buildAgentMonthsMap();
 
-  if (selectedMonth === 'todos') {
+  if (selectedMonths.length === 0) {
     rawData = [];
     Object.keys(allMonthsData).forEach(m => {
       rawData = rawData.concat(allMonthsData[m]);
     });
   } else {
-    rawData = allMonthsData[selectedMonth] || [];
+    rawData = [];
+    selectedMonths.forEach(m => {
+      if (allMonthsData[m]) {
+        rawData = rawData.concat(allMonthsData[m]);
+      }
+    });
   }
 
   rawData = rawData.map(row => {
@@ -193,11 +318,6 @@ function loadDashboardData() {
       'MESES_ACTIVO': formattedMonths || '-'
     };
   });
-
-  resetSelect('filter-trainer');
-  resetSelect('filter-supervisor');
-  resetSelect('filter-coordinador');
-  resetSelect('filter-status');
 
   populateFilters(rawData);
   filterData();
@@ -252,126 +372,20 @@ function buildAgentMonthsMap() {
   return map;
 }
 
-function resetSelect(elementId) {
-  const select = document.getElementById(elementId);
-  if (select) {
-    select.innerHTML = '<option value="">Todos</option>';
-  }
-}
-
 function populateFilters(data) {
-  const trainers = [...new Set(data.map(item => getRowValue(item, 'TRAINER')).filter(Boolean))];
-  const supervisors = [...new Set(data.map(item => getRowValue(item, 'SUPERVISOR')).filter(Boolean))];
-  const coordinadores = [...new Set(data.map(item => getRowValue(item, 'COORDINADOR')).filter(Boolean))];
-  const statuses = [...new Set(data.map(item => getRowValue(item, 'STATUS AGENTE')).filter(val => val && val !== '-'))];
+  const trainers = [...new Set(data.map(item => getRowValue(item, 'TRAINER')).filter(Boolean))].sort();
+  const supervisors = [...new Set(data.map(item => getRowValue(item, 'SUPERVISOR')).filter(Boolean))].sort();
+  const coordinadores = [...new Set(data.map(item => getRowValue(item, 'COORDINADOR')).filter(Boolean))].sort();
+  const statuses = [...new Set(data.map(item => getRowValue(item, 'STATUS AGENTE')).filter(val => val && val !== '-'))].sort();
 
-  fillSelect('filter-trainer', trainers);
-  fillSelect('filter-supervisor', supervisors);
-  fillSelect('filter-coordinador', coordinadores);
-  fillSelectWithUnassignedStatus('filter-status', statuses);
-}
-
-function fillSelectWithUnassignedStatus(elementId, options) {
-  const select = document.getElementById(elementId);
-  if (!select) return;
-
-  const currentVal = select.value;
-  select.innerHTML = '<option value="">Todos</option>';
-
-  const unassignedOpt = document.createElement('option');
-  unassignedOpt.value = 'sin_status';
-  unassignedOpt.textContent = 'Sin Status';
-  select.appendChild(unassignedOpt);
-
-  options.sort().forEach(opt => {
-    const option = document.createElement('option');
-    option.value = opt;
-    option.textContent = opt;
-    select.appendChild(option);
-  });
-
-  if (options.includes(currentVal) || currentVal === 'sin_status') {
-    select.value = currentVal;
-  }
-
-  if (!select.dataset.hasListener) {
-    select.addEventListener('change', filterData);
-    select.dataset.hasListener = "true";
-  }
-}
-
-function fillSelect(elementId, options) {
-  const select = document.getElementById(elementId);
-  if (!select) return;
-
-  const currentVal = select.value;
-  select.innerHTML = '<option value="">Todos</option>';
-
-  options.sort().forEach(opt => {
-    const option = document.createElement('option');
-    option.value = opt;
-    option.textContent = opt;
-    select.appendChild(option);
-  });
-
-  if (options.includes(currentVal)) {
-    select.value = currentVal;
-  }
-
-  if (!select.dataset.hasListener) {
-    select.addEventListener('change', filterData);
-    select.dataset.hasListener = "true";
-  }
+  populateMultiSelect('ms-trainer', trainers, filterData);
+  populateMultiSelect('ms-supervisor', supervisors, filterData);
+  populateMultiSelect('ms-coordinador', coordinadores, filterData);
+  populateMultiSelect('ms-status', statuses, filterData, [{ value: 'sin_status', label: 'Sin Status' }]);
 }
 
 function filterData() {
-  const searchVal = document.getElementById('filter-search')?.value.toLowerCase().trim() || '';
-  const trainerVal = document.getElementById('filter-trainer').value;
-  const supervisorVal = document.getElementById('filter-supervisor').value;
-  const coordinadorVal = document.getElementById('filter-coordinador').value;
-  const statusVal = document.getElementById('filter-status').value;
-  
-  // Capturar el filtro de Sin Asignar
-  const unassignedVal = document.getElementById('filter-unassigned')?.value || '';
-
-  filteredData = rawData.filter(item => {
-    const agentName = getRowValue(item, 'PROMOTOR').toLowerCase();
-    const trainer = getRowValue(item, 'TRAINER');
-    const supervisor = getRowValue(item, 'SUPERVISOR');
-    const coordinador = getRowValue(item, 'COORDINADOR');
-    const statusAgente = getRowValue(item, 'STATUS AGENTE');
-
-    const matchSearch = !searchVal || agentName.includes(searchVal);
-    const matchTrainer = !trainerVal || trainer === trainerVal;
-    const matchSupervisor = !supervisorVal || supervisor === supervisorVal;
-    const matchCoordinador = !coordinadorVal || coordinador === coordinadorVal;
-
-    // Evaluación del filtro Status Agente (incluyendo "Sin Status")
-    let matchStatus = true;
-    if (statusVal === 'sin_status') {
-      matchStatus = !statusAgente || statusAgente === '-' || statusAgente.trim() === '';
-    } else if (statusVal) {
-      matchStatus = statusAgente === statusVal;
-    }
-
-    // Validación para promotores sin asignación
-    let matchUnassigned = true;
-    if (unassignedVal === 'sin_coordinador') {
-      matchUnassigned = !coordinador || coordinador === '-' || coordinador.toLowerCase().includes('sin');
-    } else if (unassignedVal === 'sin_supervisor') {
-      matchUnassigned = !supervisor || supervisor === '-' || supervisor.toLowerCase().includes('sin');
-    } else if (unassignedVal === 'sin_trainer') {
-      matchUnassigned = !trainer || trainer === '-' || trainer.toLowerCase().includes('sin');
-    } else if (unassignedVal === 'sin_lider') {
-      const noCoord = !coordinador || coordinador === '-' || coordinador.toLowerCase().includes('sin');
-      const noSup = !supervisor || supervisor === '-' || supervisor.toLowerCase().includes('sin');
-      const noTrain = !trainer || trainer === '-' || trainer.toLowerCase().includes('sin');
-      matchUnassigned = noCoord || noSup || noTrain;
-    }
-    
-    return matchSearch && matchTrainer && matchSupervisor && matchCoordinador && matchStatus && matchUnassigned;
-  });
-
+  filteredData = rawData.filter(item => filterRow(item));
   renderAllTables();
 }
 
@@ -379,12 +393,12 @@ function resetAllFilters() {
   const searchInput = document.getElementById('filter-search');
   if (searchInput) searchInput.value = '';
 
-  document.getElementById('filter-mes').value = 'todos';
-  document.getElementById('filter-trainer').value = '';
-  document.getElementById('filter-supervisor').value = '';
-  document.getElementById('filter-coordinador').value = '';
-  document.getElementById('filter-status').value = '';
-  document.getElementById('filter-unassigned').value = '';
+  resetMultiSelect('ms-mes');
+  resetMultiSelect('ms-trainer');
+  resetMultiSelect('ms-supervisor');
+  resetMultiSelect('ms-coordinador');
+  resetMultiSelect('ms-status');
+  resetMultiSelect('ms-unassigned');
 
   onlyCriticalRisk = false;
   onlyConsistentGreen = false;
@@ -614,8 +628,10 @@ function renderFocusTable(data) {
     return;
   }
 
-  const selectedMonth = document.getElementById('filter-mes').value;
-  let monthsToDisplay = selectedMonth === 'todos' ? Object.keys(MONTH_URLS) : [selectedMonth];
+  const selectedMonths = getMultiSelectValues('ms-mes');
+  let monthsToDisplay = selectedMonths.length === 0
+    ? Object.keys(MONTH_URLS)
+    : Object.keys(MONTH_URLS).filter(m => selectedMonths.includes(m));
 
   const currentSort = sortState['focus-table'] || { column: null, isAsc: true };
 
@@ -849,7 +865,6 @@ function renderGroupedTable(data, groupKey, selector, tableId) {
     tbody.appendChild(tr);
   });
 }
-
 
 let agentTrendsChartInstances = {};
 
@@ -1892,19 +1907,26 @@ async function exportCurrentViewToPDF() {
     doc.setTextColor(30, 41, 59);
     doc.text(`Reporte Dashboard: ${tabTitle}`, 14, 12);
 
-    // 3. Resumen de Filtros
-    const filterElements = document.querySelectorAll('.filters-grid select, .filters-grid input');
+    // 3. Resumen de Filtros 
+    const filterBlocks = document.querySelectorAll('.filters-grid > div');
     const activeFilters = [];
 
-    filterElements.forEach(el => {
-      let labelText = el.previousElementSibling?.textContent?.replace(':', '').trim() 
-                   || el.getAttribute('placeholder') 
-                   || el.id;
-      let valueText = el.value ? el.value.trim() : '';
-      if (el.tagName === 'SELECT' && el.selectedIndex >= 0) {
-        valueText = el.options[el.selectedIndex].text.trim();
+    filterBlocks.forEach(block => {
+      const labelEl = block.querySelector('label');
+      if (!labelEl) return;
+      const labelText = labelEl.textContent.replace(':', '').trim();
+
+      const inputEl = block.querySelector('input[type="text"]');
+      if (inputEl && inputEl.value.trim() !== '') {
+        activeFilters.push(`${labelText}: ${inputEl.value.trim()}`);
       }
-      if (valueText && valueText !== '') {
+
+      const multiEl = block.querySelector('.multi-select');
+      if (multiEl) {
+        const checkedLabels = getMultiSelectLabels(multiEl.id);
+        const valueText = checkedLabels.length > 0
+          ? checkedLabels.join(', ')
+          : (multiEl.dataset.placeholder || 'Todos');
         activeFilters.push(`${labelText}: ${valueText}`);
       }
     });
@@ -2221,10 +2243,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnExport) {
     btnExport.addEventListener('click', exportCurrentViewToPDF);
   }
-});
 
-
-document.addEventListener('DOMContentLoaded', () => {
   populateMonthSelector();
   
   const searchInput = document.getElementById('filter-search');
@@ -2232,9 +2251,14 @@ document.addEventListener('DOMContentLoaded', () => {
     searchInput.addEventListener('input', filterData);
   }
 
-  document.getElementById('filter-mes').addEventListener('change', loadDashboardData);
+  document.querySelectorAll('#ms-unassigned input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      updateMultiSelectButtonText('ms-unassigned');
+      filterData();
+    });
+  });
+
   document.getElementById('btn-reset').addEventListener('click', resetAllFilters);
-  document.getElementById('filter-unassigned')?.addEventListener('change', filterData);
   
   preloadAllMonths();
 
@@ -2242,4 +2266,3 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchCurrentMonthData();
   }, 120000);
 });
-

@@ -1,3 +1,4 @@
+<!-- República Dominicana -->
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -20,10 +21,7 @@
   <!-- Librerías para exportar a PDF -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 
 </head>
 <body>
@@ -89,38 +87,90 @@
           <label for="filter-search">Buscar Agente:</label>
           <input type="text" id="filter-search" placeholder="Escribe un nombre..." autocomplete="off">
         </div>
+
         <div>
-          <label for="filter-mes">Seleccionar Mes:</label>
-          <select id="filter-mes">
-            <option value="todos">Todos los meses</option>
-          </select>
+          <label>Seleccionar Mes:</label>
+          <div class="multi-select" id="ms-mes" data-placeholder="Todos los meses">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-mes', event)">
+              <span class="multi-select-text">Todos los meses</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown"></div>
+          </div>
         </div>
+
         <div>
-          <label for="filter-trainer">Trainer:</label>
-          <select id="filter-trainer"><option value="">Todos</option></select>
+          <label>Trainer:</label>
+          <div class="multi-select" id="ms-trainer" data-placeholder="Todos">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-trainer', event)">
+              <span class="multi-select-text">Todos</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown"></div>
+          </div>
         </div>
+
         <div>
-          <label for="filter-supervisor">Supervisor:</label>
-          <select id="filter-supervisor"><option value="">Todos</option></select>
+          <label>Supervisor:</label>
+          <div class="multi-select" id="ms-supervisor" data-placeholder="Todos">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-supervisor', event)">
+              <span class="multi-select-text">Todos</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown"></div>
+          </div>
         </div>
+
         <div>
-          <label for="filter-coordinador">Coordinador:</label>
-          <select id="filter-coordinador"><option value="">Todos</option></select>
+          <label>Coordinador:</label>
+          <div class="multi-select" id="ms-coordinador" data-placeholder="Todos">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-coordinador', event)">
+              <span class="multi-select-text">Todos</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown"></div>
+          </div>
         </div>
+
         <div>
-          <label for="filter-status">Status Agente:</label>
-          <select id="filter-status"><option value="">Todos</option></select>
+          <label>Status Agente:</label>
+          <div class="multi-select" id="ms-status" data-placeholder="Todos">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-status', event)">
+              <span class="multi-select-text">Todos</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown"></div>
+          </div>
         </div>
+
         <div>
-          <label for="filter-unassigned">Filtrar Sin Asignación:</label>
-          <select id="filter-unassigned">
-            <option value="">Todos</option>
-            <option value="sin_coordinador">Sin Coordinador</option>
-            <option value="sin_supervisor">Sin Supervisor</option>
-            <option value="sin_trainer">Sin Trainer</option>
-            <option value="sin_lider">Sin Ningún Líder</option>
-          </select>
+          <label>Filtrar Sin Asignación:</label>
+          <div class="multi-select" id="ms-unassigned" data-placeholder="Todos">
+            <button type="button" class="multi-select-btn" onclick="toggleMultiSelect('ms-unassigned', event)">
+              <span class="multi-select-text">Todos</span>
+              <span class="multi-select-arrow">▼</span>
+            </button>
+            <div class="multi-select-dropdown">
+              <label class="multi-select-option">
+                <input type="checkbox" value="sin_coordinador">
+                <span>Sin Coordinador</span>
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="sin_supervisor">
+                <span>Sin Supervisor</span>
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="sin_trainer">
+                <span>Sin Trainer</span>
+              </label>
+              <label class="multi-select-option">
+                <input type="checkbox" value="sin_lider">
+                <span>Sin Ningún Líder</span>
+              </label>
+            </div>
+          </div>
         </div>
+
         <div class="filter-actions-container">
           <button id="btn-reset" type="button" class="btn-filter">Limpiar Filtros</button>
           <button id="btn-export-pdf" type="button" class="btn-filter btn-pdf">Exportar a PDF</button>

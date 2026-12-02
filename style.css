@@ -460,3 +460,98 @@ th:hover {
   }
 }
 
+/* ============================================
+   FILTROS MULTI-SELECCIÓN CON CHECKBOXES
+   ============================================ */
+.multi-select {
+  position: relative;
+  width: 100%;
+}
+
+.multi-select-btn {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #333;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.multi-select-btn:hover,
+.multi-select.open .multi-select-btn {
+  border-color: #06b706;
+  box-shadow: 0 0 0 2px #d0f6d0;
+}
+
+.multi-select-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-select-arrow {
+  font-size: 0.7rem;
+  color: #666;
+  transition: transform 0.2s ease;
+}
+
+.multi-select.open .multi-select-arrow {
+  transform: rotate(180deg);
+}
+
+.multi-select-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  min-width: 210px;
+  max-height: 240px;
+  overflow-y: auto;
+  background-color: #ffffff;
+  border: 1px solid #06b706;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  padding: 4px 0;
+}
+
+.multi-select.open .multi-select-dropdown {
+  display: block;
+}
+
+.multi-select-option {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 0 !important;
+  font-size: 0.88rem !important;
+  font-weight: 400 !important;
+  color: #333 !important;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.multi-select-option:hover {
+  background-color: #f1fcf8;
+}
+
+.multi-select-option input[type="checkbox"] {
+  accent-color: #06b706;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/**/
+
